@@ -72,7 +72,7 @@
       </div>
     </div>
 
-    <!-- Основное приложение -->
+    <!-- Основное приложение (списки + вкладки) -->
     <div id="view-main" class="screen main-layout">
       <header class="topbar">
         <h2 id="topbar-title">Чаты</h2>
@@ -178,6 +178,54 @@
           <span>Настройки</span>
         </button>
       </nav>
+    </div>
+
+    <!-- Экран личного диалога -->
+    <div id="view-chat" class="screen chat-layout">
+      <header class="topbar chat-topbar">
+        <button type="button" id="btn-chat-back" class="icon-btn" aria-label="Назад">
+          <i data-lucide="arrow-left"></i>
+        </button>
+        <div class="avatar-wrap">
+          <div id="chat-peer-avatar" class="avatar avatar-sm">U</div>
+          <span id="chat-peer-online" class="online-dot hidden"></span>
+        </div>
+        <div class="chat-peer-meta">
+          <div id="chat-peer-name" class="chat-peer-title">Собеседник</div>
+          <div id="chat-peer-status" class="chat-peer-sub">@username</div>
+        </div>
+      </header>
+
+      <main id="chat-messages-area" class="chat-body">
+        <div id="chat-loading" class="center-block hidden">
+          <div class="spinner"></div>
+        </div>
+
+        <div id="chat-error" class="empty-state hidden">
+          <i data-lucide="wifi-off" class="icon-lg error-text"></i>
+          <p id="chat-error-text" class="muted">Не удалось загрузить сообщения</p>
+          <button type="button" id="btn-retry-messages" class="btn btn-secondary">Повторить</button>
+        </div>
+
+        <div id="chat-empty" class="empty-state hidden">
+          <i data-lucide="send" class="icon-lg muted"></i>
+          <h3>Начните диалог</h3>
+          <p class="muted">Напишите первое сообщение ниже.</p>
+        </div>
+
+        <button type="button" id="btn-load-more" class="btn btn-secondary btn-load-more hidden">
+          Загрузить ранние сообщения
+        </button>
+
+        <div id="messages-list" class="messages-list hidden"></div>
+      </main>
+
+      <form id="message-form" class="chat-composer">
+        <textarea id="message-input" rows="1" placeholder="Сообщение..." maxlength="4000"></textarea>
+        <button type="submit" id="btn-send-message" class="btn btn-primary btn-send" aria-label="Отправить">
+          <i data-lucide="send"></i>
+        </button>
+      </form>
     </div>
   </div>
 
