@@ -81,20 +81,49 @@
       <main class="content">
         <!-- Вкладка: Чаты -->
         <section id="tab-chats" class="tab-panel active">
-          <div class="empty-state">
+          <div id="chats-loading" class="center-block hidden">
+            <div class="spinner"></div>
+          </div>
+
+          <div id="chats-error" class="empty-state hidden">
+            <i data-lucide="wifi-off" class="icon-lg error-text"></i>
+            <p id="chats-error-text" class="muted">Не удалось загрузить чаты</p>
+            <button id="btn-retry-chats" class="btn btn-secondary">Повторить</button>
+          </div>
+
+          <div id="chats-empty" class="empty-state hidden">
             <i data-lucide="message-square" class="icon-lg muted"></i>
             <h3>Пока нет чатов</h3>
-            <p class="muted">Перейдите во вкладку «Контакты», чтобы найти собеседника.</p>
+            <p class="muted">Перейдите во вкладку «Контакты», чтобы найти собеседника по @username.</p>
           </div>
+
+          <div id="chats-list" class="list-stack hidden"></div>
         </section>
 
         <!-- Вкладка: Контакты -->
         <section id="tab-contacts" class="tab-panel">
-          <div class="empty-state">
-            <i data-lucide="search" class="icon-lg muted"></i>
-            <h3>Поиск пользователей</h3>
-            <p class="muted">Поиск по @username появится на следующем этапе.</p>
+          <div class="search-box">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="search" id="search-input" placeholder="Поиск по @username..." autocapitalize="none" autocorrect="off">
           </div>
+
+          <div id="search-loading" class="center-block hidden">
+            <div class="spinner"></div>
+          </div>
+
+          <div id="search-error" class="empty-state hidden">
+            <i data-lucide="alert-triangle" class="icon-lg error-text"></i>
+            <p id="search-error-text" class="muted">Ошибка поиска</p>
+            <button id="btn-retry-search" class="btn btn-secondary">Повторить</button>
+          </div>
+
+          <div id="search-empty" class="empty-state">
+            <i data-lucide="at-sign" class="icon-lg muted"></i>
+            <h3 id="search-empty-title">Найти пользователя</h3>
+            <p id="search-empty-desc" class="muted">Введите минимум 2 символа @username собеседника.</p>
+          </div>
+
+          <div id="search-results" class="list-stack hidden"></div>
         </section>
 
         <!-- Вкладка: Настройки -->
