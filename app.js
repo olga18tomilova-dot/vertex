@@ -3,6 +3,8 @@ const SUPABASE_ANON_KEY = 'sb_publishable_SBeK9Dm1zvzPsl9H1kt8fg_6pFGf_LV';
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+const PAGE_SIZE = 30;
+
 const state = {
   user: null,
   profile: null,
@@ -11,6 +13,9 @@ const state = {
   chats: [],
   activeChatId: null,
   activePeer: null,
+  messages: [],
+  hasMoreMessages: false,
+  loadingMore: false,
   realtimeChannel: null
 };
 
@@ -18,7 +23,8 @@ const screens = {
   loader: document.getElementById('view-loader'),
   fatal: document.getElementById('view-fatal-error'),
   auth: document.getElementById('view-auth'),
-  main: document.getElementById('view-main')
+  main: document.getElementById('view-main'),
+  chat: document.getElementById('view-chat')
 };
 
 function showScreen(name) {
@@ -47,6 +53,12 @@ function formatShortTime(isoString) {
     return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   }
   return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+}
+
+function formatMessageTime(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 }
 
 function isUserOnline(lastSeen) {
@@ -169,7 +181,6 @@ async function loadProfile() {
     renderProfile();
     settingsContent.classList.remove('hidden');
 
-    // Обновляем отметку онлайна
     supabaseClient
       .from('profiles')
       .update({ last_seen: new Date().toISOString() })
@@ -317,7 +328,6 @@ document.getElementById('btn-retry-search').addEventListener('click', () => {
   performSearch(searchInput.value);
 });
 
-// Создание или открытие личного чата без дублей
 async function startDirectChat(peerUser, btnEl) {
   if (btnEl) {
     btnEl.disabled = true;
@@ -331,11 +341,8 @@ async function startDirectChat(peerUser, btnEl) {
 
     if (error) throw error;
 
-    state.activeChatId = chatId;
-    state.activePeer = peerUser;
-
-    await loadChats();
-    switchTab('chats');
+    await loadChats(true);
+    openChat(chatId, peerUser);
   } catch (err) {
     alert('Ошибка создания чата: ' + err.message);
   } finally {
@@ -361,7 +368,6 @@ async function loadChats(silent = false) {
   }
 
   try {
-    // 1. Получаем ID всех диалогов текущего пользователя
     const { data: myMemberships, error: memErr } = await supabaseClient
       .from('conversation_members')
       .select('conversation_id')
@@ -378,7 +384,6 @@ async function loadChats(silent = false) {
 
     const chatIds = myMemberships.map(m => m.conversation_id);
 
-    // 2. Загружаем диалоги, участников с профилями и последние сообщения параллельно
     const [convRes, membersRes, msgsRes] = await Promise.all([
       supabaseClient
         .from('conversations')
@@ -478,101 +483,143 @@ function renderChats() {
       </div>
     `;
 
-    item.addEventListener('click', () => {
-      state.activeChatId = chat.id;
-      state.activePeer = peer;
-      alert(`Диалог с ${peer.full_name} (@${peer.username}) готов. Экран переписки добавим на Этапе 4.`);
-    });
-
+    item.addEventListener('click', () => openChat(chat.id, peer));
     chatsList.appendChild(item);
   });
 }
 
 document.getElementById('btn-retry-chats').addEventListener('click', () => loadChats(false));
 
-// Realtime подписка на новые сообщения для обновления списка чатов
-function subscribeChatsRealtime() {
-  if (state.realtimeChannel) {
-    supabaseClient.removeChannel(state.realtimeChannel);
+// --- Экран личного диалога и сообщения ---
+const chatMessagesArea = document.getElementById('chat-messages-area');
+const chatLoading = document.getElementById('chat-loading');
+const chatError = document.getElementById('chat-error');
+const chatEmpty = document.getElementById('chat-empty');
+const btnLoadMore = document.getElementById('btn-load-more');
+const messagesListEl = document.getElementById('messages-list');
+const messageInput = document.getElementById('message-input');
+const btnSendMessage = document.getElementById('btn-send-message');
+
+async function openChat(chatId, peer) {
+  state.activeChatId = chatId;
+  state.activePeer = peer;
+  state.messages = [];
+  state.hasMoreMessages = false;
+
+  const letter = (peer.full_name || 'U').charAt(0).toUpperCase();
+  document.getElementById('chat-peer-avatar').textContent = letter;
+  document.getElementById('chat-peer-name').textContent = peer.full_name;
+
+  const online = isUserOnline(peer.last_seen);
+  const dotEl = document.getElementById('chat-peer-online');
+  const statusEl = document.getElementById('chat-peer-status');
+
+  if (online) {
+    dotEl.classList.remove('hidden');
+    statusEl.textContent = `@${peer.username} • в сети`;
+    statusEl.classList.add('is-online');
+  } else {
+    dotEl.classList.add('hidden');
+    statusEl.textContent = `@${peer.username}`;
+    statusEl.classList.remove('is-online');
   }
 
-  state.realtimeChannel = supabaseClient
-    .channel('chats-overview')
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'messages' },
-      () => loadChats(true)
-    )
-    .subscribe();
-}
-
-// --- Выход ---
-document.getElementById('btn-logout').addEventListener('click', async () => {
-  if (state.realtimeChannel) {
-    supabaseClient.removeChannel(state.realtimeChannel);
-    state.realtimeChannel = null;
-  }
-  await supabaseClient.auth.signOut();
-  state.user = null;
-  state.profile = null;
-  state.chats = [];
-  document.getElementById('auth-form').reset();
-  setAuthMode('login');
-  showScreen('auth');
-});
-
-// --- Нижняя навигация ---
-const tabTitles = {
-  chats: 'Чаты',
-  contacts: 'Контакты',
-  settings: 'Настройки'
-};
-
-function switchTab(target) {
-  state.activeTab = target;
-
-  document.querySelectorAll('.nav-item').forEach(b => {
-    b.classList.toggle('active', b.dataset.target === target);
-  });
-
-  document.querySelectorAll('.tab-panel').forEach(p => {
-    p.classList.toggle('active', p.id === 'tab-' + target);
-  });
-
-  document.getElementById('topbar-title').textContent = tabTitles[target];
-}
-
-document.querySelectorAll('.nav-item').forEach(btn => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.target));
-});
-
-async function enterApp() {
-  showScreen('main');
-  switchTab('chats');
-  await Promise.all([loadProfile(), loadChats(false)]);
-  subscribeChatsRealtime();
-}
-
-async function initApp() {
+  messageInput.value = '';
+  messageInput.style.height = 'auto';
+  showScreen('chat');
   initIcons();
-  showScreen('loader');
+
+  await loadInitialMessages();
+}
+
+async function loadInitialMessages() {
+  chatLoading.classList.remove('hidden');
+  chatError.classList.add('hidden');
+  chatEmpty.classList.add('hidden');
+  btnLoadMore.classList.add('hidden');
+  messagesListEl.classList.add('hidden');
 
   try {
-    const { data, error } = await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient
+      .from('messages')
+      .select('id, conversation_id, sender_id, content, created_at')
+      .eq('conversation_id', state.activeChatId)
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE + 1);
+
     if (error) throw error;
 
-    if (data.session && data.session.user) {
-      state.user = data.session.user;
-      await enterApp();
-    } else {
-      showScreen('auth');
-    }
+    const rows = data || [];
+    state.hasMoreMessages = rows.length > PAGE_SIZE;
+    const pageRows = state.hasMoreMessages ? rows.slice(0, PAGE_SIZE) : rows;
+    state.messages = pageRows.reverse();
+
+    renderMessages(true);
   } catch (err) {
-    document.getElementById('fatal-error-text').textContent = err.message;
-    showScreen('fatal');
+    document.getElementById('chat-error-text').textContent = err.message || 'Ошибка загрузки сообщений';
+    chatError.classList.remove('hidden');
+  } finally {
+    chatLoading.classList.add('hidden');
   }
 }
 
-document.getElementById('btn-fatal-retry').addEventListener('click', initApp);
+async function loadOlderMessages() {
+  if (state.loadingMore || !state.hasMoreMessages || state.messages.length === 0) return;
 
-initApp();
+  state.loadingMore = true;
+  btnLoadMore.disabled = true;
+  btnLoadMore.textContent = 'Загрузка...';
+
+  const oldestCreatedAt = state.messages[0].created_at;
+  const prevScrollHeight = chatMessagesArea.scrollHeight;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('messages')
+      .select('id, conversation_id, sender_id, content, created_at')
+      .eq('conversation_id', state.activeChatId)
+      .lt('created_at', oldestCreatedAt)
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE + 1);
+
+    if (error) throw error;
+
+    const rows = data || [];
+    state.hasMoreMessages = rows.length > PAGE_SIZE;
+    const pageRows = state.hasMoreMessages ? rows.slice(0, PAGE_SIZE) : rows;
+    const olderOrdered = pageRows.reverse();
+
+    const existingIds = new Set(state.messages.map(m => m.id));
+    const uniqueOlder = olderOrdered.filter(m => !existingIds.has(m.id));
+
+    state.messages = [...uniqueOlder, ...state.messages];
+    renderMessages(false);
+
+    // Сохраняем позицию скролла после подгрузки старых сообщений
+    chatMessagesArea.scrollTop = chatMessagesArea.scrollHeight - prevScrollHeight;
+  } catch (err) {
+    alert('Не удалось загрузить ранние сообщения: ' + err.message);
+  } finally {
+    state.loadingMore = false;
+    btnLoadMore.disabled = false;
+    btnLoadMore.textContent = 'Загрузить ранние сообщения';
+  }
+}
+
+function renderMessages(scrollToBottom) {
+  if (state.messages.length === 0) {
+    messagesListEl.classList.add('hidden');
+    btnLoadMore.classList.add('hidden');
+    chatEmpty.classList.remove('hidden');
+    return;
+  }
+
+  chatEmpty.classList.add('hidden');
+  btnLoadMore.classList.toggle('hidden', !state.hasMoreMessages);
+  messagesListEl.classList.remove('hidden');
+  messagesListEl.innerHTML = '';
+
+  state.messages.forEach(msg => {
+    const isOwn = msg.sender_id === state.user.id;
+    const row = document.createElement('div');
+    row.c
