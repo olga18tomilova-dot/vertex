@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#090B12">
+  <title>Vertex</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Экран глобальной загрузки -->
+    <div id="view-loader" class="screen active center-screen">
+      <div class="spinner"></div>
+      <p class="muted">Загрузка Vertex...</p>
+    </div>
+
+    <!-- Экран глобальной ошибки -->
+    <div id="view-fatal-error" class="screen center-screen">
+      <i data-lucide="alert-circle" class="icon-lg error-text"></i>
+      <h2>Ошибка подключения</h2>
+      <p id="fatal-error-text" class="muted center-text">Не удалось загрузить данные.</p>
+      <button id="btn-fatal-retry" class="btn btn-primary">Повторить</button>
+    </div>
+
+    <!-- Экран авторизации -->
+    <div id="view-auth" class="screen auth-screen">
+      <div class="auth-card">
+        <div class="brand">
+          <div class="brand-logo">V</div>
+          <h1>Vertex</h1>
+          <p class="muted">Минималистичный мессенджер</p>
+        </div>
+
+        <div class="tabs">
+          <button type="button" id="tab-login" class="tab-btn active">Вход</button>
+          <button type="button" id="tab-register" class="tab-btn">Регистрация</button>
+        </div>
+
+        <form id="auth-form" class="form">
+          <div id="register-fields" class="hidden">
+            <div class="field">
+              <label for="auth-fullname">Ваше имя</label>
+              <input type="text" id="auth-fullname" placeholder="Алексей" maxlength="50" autocomplete="name">
+            </div>
+            <div class="field">
+              <label for="auth-username">Имя пользователя (@username)</label>
+              <input type="text" id="auth-username" placeholder="alex_dev" maxlength="24" autocapitalize="none" autocorrect="off">
+              <span class="hint">Латиница a-z, цифры 0-9 и _, от 3 до 24 символов</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <input type="email" id="auth-email" placeholder="name@example.com" required autocomplete="email">
+          </div>
+
+          <div class="field">
+            <label for="auth-password">Пароль</label>
+            <input type="password" id="auth-password" placeholder="Минимум 6 символов" required minlength="6" autocomplete="current-password">
+          </div>
+
+          <div id="auth-error" class="error-banner hidden"></div>
+
+          <button type="submit" id="auth-submit" class="btn btn-primary">Войти</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Основное приложение -->
+    <div id="view-main" class="screen main-layout">
+      <header class="topbar">
+        <h2 id="topbar-title">Чаты</h2>
+      </header>
+
+      <main class="content">
+        <!-- Вкладка: Чаты -->
+        <section id="tab-chats" class="tab-panel active">
+          <div class="empty-state">
+            <i data-lucide="message-square" class="icon-lg muted"></i>
+            <h3>Пока нет чатов</h3>
+            <p class="muted">Перейдите во вкладку «Контакты», чтобы найти собеседника.</p>
+          </div>
+        </section>
+
+        <!-- Вкладка: Контакты -->
+        <section id="tab-contacts" class="tab-panel">
+          <div class="empty-state">
+            <i data-lucide="search" class="icon-lg muted"></i>
+            <h3>Поиск пользователей</h3>
+            <p class="muted">Поиск по @username появится на следующем этапе.</p>
+          </div>
+        </section>
+
+        <!-- Вкладка: Настройки -->
+        <section id="tab-settings" class="tab-panel">
+          <div id="settings-loading" class="center-block hidden">
+            <div class="spinner"></div>
+          </div>
+
+          <div id="settings-error" class="empty-state hidden">
+            <i data-lucide="wifi-off" class="icon-lg error-text"></i>
+            <p id="settings-error-text" class="muted">Не удалось загрузить профиль</p>
+            <button id="btn-retry-profile" class="btn btn-secondary">Повторить</button>
+          </div>
+
+          <div id="settings-content" class="settings-box">
+            <div class="profile-card">
+              <div id="profile-avatar" class="avatar">U</div>
+              <div class="profile-info">
+                <div id="profile-display-name" class="profile-name">Загрузка...</div>
+                <div id="profile-display-username" class="profile-username">@username</div>
+              </div>
+            </div>
+
+            <form id="profile-form" class="form card">
+              <div class="field">
+                <label for="settings-fullname">Изменить имя</label>
+                <input type="text" id="settings-fullname" maxlength="50" required>
+              </div>
+              <div id="profile-msg" class="status-msg hidden"></div>
+              <button type="submit" id="btn-save-profile" class="btn btn-primary">Сохранить имя</button>
+            </form>
+
+            <button type="button" id="btn-logout" class="btn btn-danger">
+              <i data-lucide="log-out"></i>
+              <span>Выйти из аккаунта</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav">
+        <button type="button" class="nav-item active" data-target="chats">
+          <i data-lucide="message-circle"></i>
+          <span>Чаты</span>
+        </button>
+        <button type="button" class="nav-item" data-target="contacts">
+          <i data-lucide="users"></i>
+          <span>Контакты</span>
+        </button>
+        <button type="button" class="nav-item" data-target="settings">
+          <i data-lucide="settings"></i>
+          <span>Настройки</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
